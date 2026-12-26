@@ -124,11 +124,11 @@ try{Object.assign(S,JSON.parse(localStorage.getItem('horno2')||'{}'))}catch(e){}
 S.hor=Math.min(3,S.hor);S.enojados=Math.min(5,S.enojados);S.paso??=4;
 /* nivel 0: juntar dinero, abrir el local, poner el horno y el mostrador */
 const SUELO=[[30,96],[62,104],[76,80],[46,66],[24,70],[58,88]];
-const PASOS=[null,{n:'Abrir tienda',x:50,y:80},{n:'Primer horno',x:22,y:42},{n:'Mostrador',x:70,y:62}];
+const PASOS=[null,{n:'Abrir tienda',x:50,y:80},{n:'Primer horno',x:22,y:42},{n:'Mostrador',x:70,y:80}];
 const HX=[20,64,88],MESAS=[[16,110],[36,110],[56,110],[120,70],[145,70],[170,70],[120,106],[145,106],[170,106]],ay2={x:30,y:75,n:0},ay3={x:30,y:100,n:0},ay4={x:50,y:95,n:0};
 const yo={x:50,y:75,n:0,s:[]},ay={x:30,y:60,n:0};
 let vent=[0,0,0,0],most=[0,0,0,0],billetes=0,sillas=[],clientes=[],tH=0,tC=0,tM=0,pago=0,dir=null,ini=null;
-const Z={horno:[20,22],most:[68,62],caja:[88,82],mesa:[30,105]};
+const Z={horno:[20,22],most:[64,80],caja:[88,82],mesa:[30,105]};
 const tiendas=[{k:'hor',n:'Otro sabor',x:14,y:58,max:3,p:()=>60*S.hor},{k:'mesa',n:'Mesa',x:72,y:118,get max(){return S.salon?9:3},p:()=>30*(S.mesa+1)},{k:'ayu',n:'Ayudante',x:90,y:118,max:4,p:()=>100*(S.ayu+1)},
  {k:'bodega',n:'Abrir bodega',x:10,y:100,max:1,p:()=>200},{k:'salon',n:'Abrir salón',x:92,y:100,max:1,p:()=>300},
  {k:'auto',n:'Autoservicio',x:-46,y:110,get max(){return S.bodega?1:0},p:()=>400},{k:'ofi',n:'Oficina',x:-65,y:72,get max(){return S.bodega?1:0},p:()=>300},
@@ -151,7 +151,7 @@ const PICK=[[[20,30],[42,32]],[[64,40]],[[90,40]],[[12,80]]],NEV=[7,80];
 let stock=[2,0,0,0],tHs=[0,0,0,0];
 const sabor=()=>S.nivel===2&&Math.random()<.3?3:Math.random()*S.hor|0;
 /* retos de cada nivel */
-let recreo=0,tR=35,ladron=null,tL=22,vx=0,vy=0,frio=0,lluvia=[];
+let parado=0,recreo=0,tR=35,ladron=null,tL=22,vx=0,vy=0,frio=0,lluvia=[];
 let look={ropa:'#e0362a',gorro:'#ffffff'};
 try{Object.assign(look,JSON.parse(localStorage.getItem('horno_yo')||'{}'))}catch(e){}
 const mesas=()=>S.salon?S.mesa:Math.min(3,S.mesa);
@@ -237,6 +237,7 @@ function logica(dt){
  for(let i=0;i<S.hor;i++)if((tHs[i]-=dt*(poder.turbo>0?2.5:1))<=0&&stock[i]<10+S.bodega*6){stock[i]++;tHs[i]=1.3}
  if(S.nivel===2&&(tHs[3]-=dt)<=0&&stock[3]<8){stock[3]++;tHs[3]=2}
  let mx=(tec.ArrowRight||0)-(tec.ArrowLeft||0),my=(tec.ArrowDown||0)-(tec.ArrowUp||0);if(dir)[mx,my]=dir;
+ parado=mx||my?0:parado+dt;
  const v=poder.vel>0?42:29,agarre=S.nivel===4&&S.paso>=4?Math.min(1,dt*3):1;vx+=(mx*v-vx)*agarre;vy+=(my*v-vy)*agarre;[yo.x,yo.y]=choca(yo.x,yo.y,Math.max(S.bodega?-74:6,Math.min(S.salon?182:94,yo.x+vx*dt)),Math.max(18,Math.min(124,yo.y+vy*dt)));
  const espera=q=>q.mesa!==undefined&&q.llego&&!q.fin, auto=coche&&coche.llego&&!coche.fin;
  /* entrega una pizza a un cliente de mesa o del autoservicio */
@@ -251,9 +252,9 @@ function logica(dt){
   if(yo.s.length){const quita=f=>{const i=yo.s.lastIndexOf(f);if(i<0)return false;yo.s.splice(i,1);return true},q=clientes.find(q=>espera(q)&&yo.s.includes(q.sabor)&&cerca(yo,MESAS[q.mesa],13));
    const fria=S.nivel===4&&frio>12;
    if(q){quita(q.sabor);dar(q,q.x,q.y-18,fria&&q.sabor!==3)}
-   else if(S.auto&&S.ayu>2&&cerca(yo,VENTANA,14)){vent[yo.s.pop()]++;sonar.dejar()}
+   else if(S.auto&&S.ayu>2&&parado>.25&&cerca(yo,VENTANA,14)){vent[yo.s.pop()]++;sonar.dejar()}
    else if(S.ayu<3&&auto&&yo.s.includes(coche.sabor)&&cerca(yo,VENTANA,13)){quita(coche.sabor);dar(coche,VENTANA[0],VENTANA[1],fria)}
-   else if(cerca(yo,Z.most,15)){most[yo.s.pop()]++;sonar.dejar()}}
+   else if(parado>.25&&Math.abs(yo.y-Z.most[1])<18&&Math.abs(yo.x-Z.most[0])<9){most[yo.s.pop()]++;sonar.dejar()}}
   yo.n=yo.s.length}
  if(cerca(yo,Z.caja,11)&&billetes){S.din+=billetes;flota(yo.x,yo.y-22,'+$'+billetes,'#1e7a3c');sonar.cobrar();billetes=0;guardar()}
  const calor=poder.hielo>0?0:S.nivel===2?1.15:1;
@@ -269,7 +270,7 @@ function logica(dt){
    if(f===undefined)ir(h,42+n*10,85+n*10,24,dt);else{const p=PICK[f][PICK[f].length-1];
     if(ir(h,p[0]+(n?-5:0),p[1]+3+n,26,dt)&&stock[f]){h.f=f;h.sitio=sitio;h.n=Math.min(3,q?stock[f]:stock[f]-2);stock[f]-=h.n}}}
   else{const q=(n?[...esperando].reverse():esperando).find(q=>q.sabor===h.f&&!q.fin);if(n&&!q){stock[h.f]+=h.n;h.n=0;return}
-   const enAuto=!q&&h.sitio===vent,destino=q?[MESAS[q.mesa][0]+lado,MESAS[q.mesa][1]+10]:enAuto?[VENTANA[0]+6,113]:[60,70];
+   const enAuto=!q&&h.sitio===vent,destino=q?[MESAS[q.mesa][0]+lado,MESAS[q.mesa][1]+10]:enAuto?[VENTANA[0]+6,113]:[60,80];
    if(ir(h,destino[0],destino[1],26,dt)&&(h.t=(h.t||0)-dt)<=0){h.t=.3;h.n--;if(q)dar(q,q.x,q.y-18);else(enAuto?vent:most)[h.f]++}}});
  if(S.auto){if(!coche){if((tA-=dt)<=0)coche={x:-130,sabor:sabor(),quiere:1+Math.random()*L().pide|0,pac:paci()+22,max:paci()+22,t:0}}
   else{const c=coche,destino=c.fin?240:VENTANA[0];c.x+=Math.min(destino-c.x,60*dt);c.llego=!c.fin&&c.x>=VENTANA[0]-.5;
@@ -284,7 +285,7 @@ function logica(dt){
    if(aMesa){q.mesa=libre;sillas[libre]=true}clientes.push(q);if(vip){flota(q.x-14,q.y,'¡Llegó un VIP!','#a06a00');tono(1568,.25,'triangle',.12)}}}
  let fila=0;const salir=q=>{if(q.mesa!==undefined){sillas[q.mesa]=false;q.mesa=undefined}};
  for(const q of clientes){
-  if(!q.fin){const enMesa=q.mesa!==undefined,[mx,my2]=enMesa?[MESAS[q.mesa][0]-9,MESAS[q.mesa][1]]:[86,62-fila*13];
+  if(!q.fin){const enMesa=q.mesa!==undefined,[mx,my2]=enMesa?[MESAS[q.mesa][0]-9,MESAS[q.mesa][1]]:[86,80-fila*13];
    q.llego=ir(q,mx,my2,S.salon?48:30,dt);if(!enMesa)fila++;
    if(q.llego){q.pac-=dt*calor;if(q.pac<=0){q.fin=q.enojo=true;salir(q);S.enojados++;sonar.enojo();flota(q.x,q.y-20,'¡Qué lento!','#d11f1f');continue}
     if(!enMesa&&most[q.sabor]&&(q.t-=dt)<=0){const rapido=S.ayu>1?.15:.3;const precio=(8+SAB[q.sabor].x+(poder.queso>0?8:0))*(q.vip?3:1);q.t=rapido;q.pac=Math.min(q.max,q.pac+6);most[q.sabor]--;q.quiere--;billetes+=precio;flota(q.x,q.y-20,'+$'+precio,'#1e7a3c');sonar.venta();if(!q.quiere)q.fin=true}}}
@@ -295,7 +296,7 @@ function logica(dt){
  if(encima&&!mx&&!my){const precio=encima.p();
   if(S.din>=precio){if((pago+=dt)>1){S.din-=precio;S[encima.k]++;pago=0;brillo(encima.x,encima.y);sonar.mejora();guardar();if(hechas()>=TOTAL)ganar()}$('ayuda').textContent=`Comprando ${encima.n}…`}
   else $('ayuda').textContent=`Te faltan $${precio-S.din} para ${encima.n}.`}
- else{pago=0;$('ayuda').textContent=yo.n?S.ayu?'El mesero te ayuda con las mesas. Deja pizzas en el mostrador.':'Entrega cada sabor a quien lo pide o déjalo en el mostrador.':billetes?'Recoge tu dinero en la caja.':'Ve al horno por pizzas.'}
+ else{pago=0;$('ayuda').textContent=yo.n?S.ayu?'Para dejar pizzas, detente junto al mostrador.':'Entrega cada sabor a quien lo pide. Para dejar pizzas, detente junto al mostrador.':billetes?'Recoge tu dinero en la caja.':'Ve al horno por pizzas.'}
  $('din').textContent='$'+S.din}
 /* sonidos generados en el navegador; empiezan con el primer toque */
 let AC,mudo=false,musica=true,nota=0,parts=[],ultimo;
@@ -478,8 +479,8 @@ function mundo(t){
  for(let i=0;i<stock[0];i++)pizza(34+(i%3)*8,7.4+Math.floor(i/3)*1.4,23,3.9,0);
  for(let f=1;f<S.hor;f++){const x=HX[f];obj(x,36);sombra(x,36,20,10);B(x,2.5,36,18,5,8,'#8d98a8');B(x,5.4,36,20,1,10,'#e6ebf1');for(let i=0;i<stock[f];i++)pizza(x-4.5+(i%2)*9,6.4+Math.floor(i/2)*1.4,36,3.8,f)}
  /* mostrador */
- obj(74,62);sombra(74,62,15,34);B(74,3.5,62,10,7,30,'#2f8f6a');B(74,7.6,62,12,1.4,32,'#f7efe0');for(let z=50;z<76;z+=6)B(68.9,3.5,z,.4,5,.6,'#6fc9a4');
- most.forEach((n,f)=>{for(let i=0;i<Math.min(n,f===3?6:8);i++)f===3?pizza(72+(i>>1)*2.6,8.4,73.5+(i%2)*2.6,3,3):pizza(74,8.8+i*1.4,S.nivel===2?51+f*8.5:52+f*10,S.nivel===2?3.6:4.1,f)});
+ obj(74,80);sombra(74,80,15,34);B(74,3.5,80,10,7,30,'#2f8f6a');B(74,7.6,80,12,1.4,32,'#f7efe0');for(let z=68;z<94;z+=6)B(68.9,3.5,z,.4,5,.6,'#6fc9a4');
+ most.forEach((n,f)=>{for(let i=0;i<Math.min(n,f===3?6:8);i++)f===3?pizza(72+(i>>1)*2.6,8.4,91.5+(i%2)*2.6,3,3):pizza(74,8.8+i*1.4,S.nivel===2?69+f*8.5:70+f*10,S.nivel===2?3.6:4.1,f)});
  /* caja */
  obj(88,82);B(88,3,82,12,6,8,'#5a2416');B(88,7.4,81,8,3,5,'#3b3f4c');B(88,9.4,80,6,2.4,1,'#8fe9ff',1,0);
  for(let i=0;i<Math.min(18,billetes/8);i++){B(80+(i%3)*5.2,.8+Math.floor(i/3)*1.1,90,4.8,1,3,'#3fa850');B(80+(i%3)*5.2,1.4+Math.floor(i/3)*1.1,90,1.2,.2,3,'#d6f5c8')}
@@ -498,7 +499,7 @@ function solar(t){
  else{alto=tienda||1;B(50,-1,71,104,1.6,116,'#9c5a34');for(let i=0;i<10;i++)for(let j=0;j<11;j++)B(5+i*10,0,19+j*10,9.8,.4,9.8,L().piso[(i+j)%2?0:1]);
   B(50,11,13,104,22,3,L().muro);for(let i=0;i<10;i++)B(5+i*10,21,17,10,1,7,i%2?'#fff7e8':'#e0362a');alto=1}
  if(S.paso>2)horno3d(20,t);else if(horno){alto=horno;horno3d(20,t);alto=1}
- if(barra){suelo();alto=barra;B(74,4,62,11,8,30,'#1f6b4a');B(74,8.4,62,13,1,32,'#ffeccc');alto=1}
+ if(barra){suelo();alto=barra;B(74,4,80,11,8,30,'#1f6b4a');B(74,8.4,80,13,1,32,'#ffeccc');alto=1}
  for(const r of ratones){obj(r.x,r.y);sombra(r.x,r.y,7,5);giro=[Math.cos(r.a),Math.sin(r.a),r.x*F,r.y*F];const{x,y:z}=r;E(x,2,z,4.2,3.6,7,'#8a8d99');E(x,2.6,z+3.8,3,2.8,3.4,'#9a9da9');for(const d of[-1.4,1.4]){E(x+d,4.4,z+3,2,2.2,.8,'#e9a7b0');E(x+d*.6,3.2,z+5,.7,.7,.7,'#15151a')}E(x,2.4,z+5.6,.9,.9,.9,'#ff7f8e');C(x,1.4,z-5.4,.6,.6,5,'#e9a7b0');giro=null}
  for(const[x,z]of[[-14,30],[-14,75],[-14,118],[114,30],[114,75],[114,118]]){obj(x,z);C(x,3,z,2.5,6,2.5,'#6b4020');E(x,10,z,11,12,11,'#4cab55')}
  if(S.paso===0)SUELO.forEach(([x,z],i)=>{if(S.tomados.includes(i))return;obj(x,z);sombra(x,z,12,9);
@@ -519,7 +520,7 @@ function dibujar(){
  camara();gl.viewport(0,0,c3.width,c3.height);gl.clearColor(.56,.83,1,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
  gl.enable(gl.DEPTH_TEST);gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.uniformMatrix4fv(U.vp,false,VP);
  S.paso<4?solar(t):mundo(t);
- clientes.forEach(q=>persona(q,q.col));if(ladron)persona(ladron,'#2b2b35');persona(yo,look.ropa,look.gorro,yo.n,yo.s);if(S.limp){persona(aseo,'#14a89a');C(aseo.x+6,6,aseo.y+4,.8,12,.8,'#8a5a2c');B(aseo.x+6,.8,aseo.y+5,5,1.4,3,'#e8e0cf')}if(S.ayu>1)sentado({pac:99},'#6b7688',[73,45],1);if(S.ayu>0)persona(ay2,'#33384a','#ffffff',ay2.n,[ay2.f,ay2.f,ay2.f]);if(S.ayu>2&&S.auto)persona(ay3,'#6b7688','#ffffff');if(S.ayu>3)persona(ay4,'#4a2f6b','#ffffff',ay4.n,[ay4.f,ay4.f,ay4.f]);
+ clientes.forEach(q=>persona(q,q.col));if(ladron)persona(ladron,'#2b2b35');persona(yo,look.ropa,look.gorro,yo.n,yo.s);if(S.limp){persona(aseo,'#14a89a');C(aseo.x+6,6,aseo.y+4,.8,12,.8,'#8a5a2c');B(aseo.x+6,.8,aseo.y+5,5,1.4,3,'#e8e0cf')}if(S.ayu>1)sentado({pac:99},'#6b7688',[73,61],1);if(S.ayu>0)persona(ay2,'#33384a','#ffffff',ay2.n,[ay2.f,ay2.f,ay2.f]);if(S.ayu>2&&S.auto)persona(ay3,'#6b7688','#ffffff');if(S.ayu>3)persona(ay4,'#4a2f6b','#ffffff',ay4.n,[ay4.f,ay4.f,ay4.f]);
  g.clearRect(0,0,W,H);
  if(S.paso>=2){const[a,b]=P(20,30,28);texto('HORNO LOCO',a,b,3.8*k,'#a8301c')}
  if(S.paso===0)SUELO.forEach(([x,z],i)=>{if(S.tomados.includes(i))return;const[a,b]=P(x,z,16),f=barrido[i]||0;if(f){g.fillStyle='#0007';g.fillRect(a-7*k,b,14*k,2.4*k);g.fillStyle='#38c24a';g.fillRect(a-7*k,b,14*k*Math.min(1,f),2.4*k)}else texto('🧹',a,b,5*k,'#000')});
@@ -535,7 +536,7 @@ function dibujar(){
   if(S.nivel===4&&yo.s.length&&frio>8){const[a,b]=P(yo.x,yo.y,34);texto(frio>12?'❄️ Fría':'❄️ Se enfría',a,b,3.4*k,'#2f5d8a')}
   if(ladron){let[a,b]=P(ladron.x,ladron.y,28);texto('🦹 ¡Ladrón!',W/2,H*.17,24,'#d11f1f');a=Math.max(24,Math.min(W-24,a));b=Math.max(90,Math.min(H-60,b));texto('🦹',a,b,22,'#000')}}
  if(S.paso>=4&&S.auto){const[a,b]=P(VENTANA[0],103,2);texto('🚗 AUTOSERVICIO',a,b,4.4*k,'#c0281c')}
- if(S.paso>=4){most.forEach((n,f)=>{if(n>(f===3?6:8)){const[a,b]=P(75,f===3?74:52+f*10,22);texto('x'+n,a,b,3*k,'#222')}})}
+ if(S.paso>=4){most.forEach((n,f)=>{if(n>(f===3?6:8)){const[a,b]=P(75,f===3?92:70+f*10,22);texto('x'+n,a,b,3*k,'#222')}})}
  if(S.paso>=4){for(const[hay,t,x]of[[S.ofi,'OFICINA',-65],[S.limp,'LIMPIEZA',-35]])if(hay){const[a,b]=P(x,90,2);texto(t,a,b,3.6*k,'#2f5d8a')}}
  const pedidos=clientes.filter(q=>!q.fin).map(q=>[q,q.x,q.y,27]);if(coche&&!coche.fin&&coche.llego)pedidos.push([coche,coche.x,137,20]);
  for(const[q,qx,qy,alto]of pedidos){const[a,b]=P(qx,qy,alto);
@@ -559,7 +560,7 @@ function limpiar(){barrido={};ratones=[];obra=null;$('abuela').hidden=true;$('co
 function abrir(tit,txt,boton,accion){$('nueva').hidden=true;pausa=true;dir=ini=null;$('tit').textContent=tit;$('msg').innerHTML=txt;$('ir').textContent=boton;
  $('ir').onclick=()=>{audio();$('menu').hidden=true;pausa=false;accion&&accion()};$('menu').hidden=false}
 function inicio(){const n=L();
- if(S.paso<4){Object.assign(yo,{x:50,y:100});camx=70;camz=130;abrir('Nivel 0: Abre tu tienda','1. Limpia el terreno 🧹<br>2. Vende tus primeras pizzas 🍕<br>3. Abre tu tienda.<br>4. Pon el horno y el mostrador.<br><br>Arrastra el dedo para caminar y párate quieto en los círculos.','Jugar');return}abrir(`Nivel ${S.nivel}: ${n.n}`,`<b style="font-size:1rem">${n.reto}</b><br><br>Meta: <b>completa toda la pizzería</b><br>3 hornos, 9 mesas, bodega, salón, autoservicio, oficina, limpieza y 4 ayudantes.<br><b>Con 6 clientes enojados pierdes.</b> Sin enojos ganas 5 ⭐.<br>Atrapa las fichas de poder antes de que desaparezcan.<br>Las mejoras aparecen de dos en dos.<br><b>Las mesas esperan: llévales su pizza.</b><br>Tus ayudantes atienden el mostrador y el autoservicio (tú surte sus pizzas) y los meseros te ayudan con las mesas.<br>Cada horno nuevo trae otro sabor 🍕🍍🧀. Los VIP 👑 pagan triple y tienen poca paciencia.`+(S.nivel===1?'<br><br>1. Arrastra el dedo para caminar.<br>2. Toma pizzas del horno.<br>3. Déjalas en el mostrador.<br>4. Recoge el dinero en la caja.<br>Para comprar, párate quieto en un círculo.':''),'Jugar')}
+ if(S.paso<4){Object.assign(yo,{x:50,y:100});camx=70;camz=130;abrir('Nivel 0: Abre tu tienda','1. Limpia el terreno 🧹<br>2. Vende tus primeras pizzas 🍕<br>3. Abre tu tienda.<br>4. Pon el horno y el mostrador.<br><br>Arrastra el dedo para caminar y párate quieto en los círculos.','Jugar');return}abrir(`Nivel ${S.nivel}: ${n.n}`,`<b style="font-size:1rem">${n.reto}</b><br><br>Meta: <b>completa toda la pizzería</b><br>3 hornos, 9 mesas, bodega, salón, autoservicio, oficina, limpieza y 4 ayudantes.<br><b>Con 6 clientes enojados pierdes.</b> Sin enojos ganas 5 ⭐.<br>Atrapa las fichas de poder antes de que desaparezcan.<br>Las mejoras aparecen de dos en dos.<br><b>Las mesas esperan: llévales su pizza.</b><br>Tus ayudantes atienden el mostrador y el autoservicio (tú surte sus pizzas) y los meseros te ayudan con las mesas.<br>Cada horno nuevo trae otro sabor 🍕🍍🧀. Los VIP 👑 pagan triple y tienen poca paciencia.`+(S.nivel===1?'<br><br>1. Arrastra el dedo para caminar.<br>2. Toma pizzas del horno.<br>3. Detente junto al mostrador para dejarlas.<br>4. Recoge el dinero en la caja.<br>Para comprar, párate quieto en un círculo.':''),'Jugar')}
 function ganar(){const e=[5,4,4,3,2,1][S.enojados]||1,n=S.nivel,ultimo=n===NIVELES.length;
  S.estrellas[n-1]=Math.max(S.estrellas[n-1],e);const est=S.estrellas;
  Object.assign(S,BASE,{nivel:ultimo?n:n+1,estrellas:est});limpiar();guardar();sonar.mejora();
